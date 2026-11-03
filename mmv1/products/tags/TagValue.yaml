@@ -54,6 +54,8 @@ async:
 autogen_async: true
 exclude_tgc: true
 custom_code:
+  post_read_request_failure: templates/terraform/post_read_request_failure/tags_not_found_error.go.tmpl
+  post_delete_request_failure: templates/terraform/post_read_request_failure/tags_not_found_error.go.tmpl
 samples:
   - name: tag_value_basic
     primary_resource_id: value

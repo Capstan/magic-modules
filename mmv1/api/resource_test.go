@@ -1519,35 +1519,49 @@ func TestResourceValidatePostFailure(t *testing.T) {
 
 	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
 	cases := []struct {
-		name         string
-		async        *api.Async
-		productAsync *api.Async
-		customCode   resource.CustomCode
-		wantErr      bool
+		name               string
+		async              *api.Async
+		productAsync       *api.Async
+		excludeRead        bool
+		readErrorTransform string
+		customCode         resource.CustomCode
+		wantErrSub         string
 	}{
 		{name: "post_create_failure with async", async: opAsync, customCode: resource.CustomCode{PostCreateFailure: "x.tmpl"}},
 		{name: "post_update_failure with product-level async", productAsync: opAsync, customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl"}},
-		{name: "post_delete_failure without async", customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"}, wantErr: true},
+		{name: "post_delete_failure without async", customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"}, wantErrSub: "use post_*_request_failure"},
 		{name: "post_create_request_failure without async", customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl"}},
+		{name: "post_read_request_failure without async", customCode: resource.CustomCode{PostReadRequestFailure: "x.tmpl"}},
+		{name: "post_read_request_failure with async", async: opAsync, customCode: resource.CustomCode{PostReadRequestFailure: "x.tmpl"}},
+		{name: "post_read_request_failure with exclude_read", excludeRead: true, customCode: resource.CustomCode{PostReadRequestFailure: "x.tmpl"}, wantErrSub: "cannot be used with exclude_read"},
+		{name: "post_read_request_failure with read_error_transform", readErrorTransform: "transformErr", customCode: resource.CustomCode{PostReadRequestFailure: "x.tmpl"}, wantErrSub: "cannot be combined with read_error_transform"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := api.Resource{
-				Name:            "TestResource",
-				Description:     "A test resource",
-				Exclude:         true,
-				CreateVerb:      "POST",
-				ReadVerb:        "GET",
-				DeleteVerb:      "DELETE",
-				UpdateVerb:      "PUT",
-				Async:           tc.async,
-				ProductMetadata: &api.Product{Async: tc.productAsync},
-				CustomCode:      tc.customCode,
+				Name:               "TestResource",
+				Description:        "A test resource",
+				Exclude:            true,
+				ExcludeRead:        tc.excludeRead,
+				ReadErrorTransform: tc.readErrorTransform,
+				CreateVerb:         "POST",
+				ReadVerb:           "GET",
+				DeleteVerb:         "DELETE",
+				UpdateVerb:         "PUT",
+				Async:              tc.async,
+				ProductMetadata:    &api.Product{Async: tc.productAsync},
+				CustomCode:         tc.customCode,
 			}
 			errs := r.Validate()
-			if gotErr := len(errs) == 1 && strings.Contains(errs[0].Error(), "use post_*_request_failure"); gotErr != tc.wantErr || !tc.wantErr && len(errs) != 0 {
-				t.Errorf("Validate() = %v, want error: %v", errs, tc.wantErr)
+			if tc.wantErrSub == "" {
+				if len(errs) != 0 {
+					t.Errorf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantErrSub) {
+				t.Errorf("Validate() = %v, want single error containing %q", errs, tc.wantErrSub)
 			}
 		})
 	}

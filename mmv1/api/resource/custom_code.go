@@ -103,6 +103,10 @@ type CustomCode struct {
 	// Read function and also after the nested_query read call.
 	PostRead string `yaml:"post_read,omitempty"`
 
+	// This code is run after the Read request fails, before HandleNotFoundError.
+	// It is wrapped in a function; returning nil immediately returns nil from Read.
+	PostReadRequestFailure string `yaml:"post_read_request_failure,omitempty"`
+
 	// This code is run before the Update call happens.  It's placed
 	// in the Update function, just after the encoder call, before
 	// the Update call.  Just like the encoder, it is only used if

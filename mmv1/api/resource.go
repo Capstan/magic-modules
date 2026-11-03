@@ -729,6 +729,14 @@ func (r *Resource) Validate() (es []error) {
 	if cc := r.CustomCode; (cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "") && r.GetAsync() == nil {
 		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
 	}
+	if r.CustomCode.PostReadRequestFailure != "" {
+		if r.ExcludeRead {
+			es = append(es, fmt.Errorf("resource %s: post_read_request_failure cannot be used with exclude_read", r.Name))
+		}
+		if r.ReadErrorTransform != "" {
+			es = append(es, fmt.Errorf("resource %s: post_read_request_failure cannot be combined with read_error_transform", r.Name))
+		}
+	}
 
 	if !r.Exclude {
 		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0

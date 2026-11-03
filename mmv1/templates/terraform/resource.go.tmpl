@@ -798,6 +798,12 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
 {{- end}}
     })
     if err != nil {
+{{- if $.CustomCode.PostReadRequestFailure }}
+        err = resource{{ $.ResourceName -}}PostReadRequestFailure(d, meta, err)
+        if err == nil {
+            return nil
+        }
+{{- end }}
 {{- if $.ReadErrorTransform -}}
         return transport_tpg.HandleNotFoundError({{ $.ReadErrorTransform }}(err), d, fmt.Sprintf("{{ $.ResourceName }} %q", d.Id()))
 {{-  else }}
@@ -1644,6 +1650,12 @@ func resource{{ $.ResourceName -}}UpdateEncoder(d *schema.ResourceData, meta int
 {{- end }}
 func resource{{ $.ResourceName -}}Decoder(d *schema.ResourceData, meta interface{}, res map[string]interface{}) (map[string]interface{}, error) {
     {{ customTemplate $ $.CustomCode.Decoder false -}}
+}
+{{- end }}
+{{- if and $.CustomCode.PostReadRequestFailure (not $.ExcludeRead) }}
+func resource{{ $.ResourceName -}}PostReadRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_read_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostReadRequestFailure false -}}
 }
 {{- end }}
 {{- if $.CustomCode.PostCreateFailure }}
